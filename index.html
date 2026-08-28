@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Console</title>
+  <meta name="theme-color" content="#0c0f10">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root {
+      --ink: #f6f3ec;
+      --muted: #a2a5a0;
+      --dim: #767d7e;
+      --line: #333939;
+      --panel: #171b1c;
+      --raised: #1f2425;
+      --black: #0c0f10;
+      --lime: #c9f36b;
+      --orange: #f59d5e;
+      --red: #ff6f61;
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--black); color: var(--ink); font-size: 14px; }
+    h1, h2, h3, p { margin: 0; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 232px minmax(0, 1fr); transition: grid-template-columns .2s ease; }
+    .shell.menu-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
+
+    .sidebar { border-right: 1px solid var(--line); background: #101314; padding: 22px 16px; display: flex; flex-direction: column; gap: 26px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .brand-mark { width: 24px; height: 24px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 6px #c9f36b16; }
+    .menu-toggle { margin-left: auto; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; }
+    .menu-toggle:hover { color: var(--ink); background: var(--raised); }
+    .nav-group { display: grid; gap: 4px; }
+    .nav-label { color: var(--dim); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 0 10px 6px; }
+    .nav-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); text-align: left; padding: 10px; border-radius: 7px; }
+    .nav-item:hover { color: var(--ink); background: var(--raised); }
+    .nav-item.active { color: var(--ink); background: var(--raised); box-shadow: inset 3px 0 var(--lime); }
+    .nav-count { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .menu-collapsed .brand span:not(.brand-mark), .menu-collapsed .nav-group, .menu-collapsed .sidebar-footer { display: none; }
+    .menu-collapsed .brand-mark { display: none; }
+    .menu-collapsed .brand { justify-content: center; }
+    .menu-collapsed .menu-toggle { margin-left: 0; }
+    .menu-collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; font-size: 0; }
+    .menu-collapsed .nav-item::before { content: "•"; color: var(--muted); font-size: 24px; line-height: 1; }
+    .menu-collapsed .nav-item.active::before { color: var(--lime); }
+    .menu-collapsed .sidebar-footer { justify-items: center; }
+    .sidebar-footer { margin-top: auto; display: grid; gap: 10px; }
+    .link-state { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
+    .dot.live { background: var(--lime); box-shadow: 0 0 10px var(--lime); }
+
+    main { min-width: 0; }
+    .topbar { height: 52px; border-bottom: 1px solid var(--line); padding: 7px 20px; display: flex; justify-content: flex-end; align-items: center; gap: 18px; }
+    .topbar-status { display: flex; gap: 22px; align-items: baseline; }
+    .topbar-status[hidden] { display: none; }
+    .status-block { display: grid; gap: 3px; }
+    .eyebrow { color: var(--dim); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .status-value { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .top-actions { display: flex; gap: 10px; }
+    .view { padding: 26px 30px 44px; max-width: 1480px; margin: 0 auto; }
+    #view-live { height: calc(100svh - 52px); overflow: hidden; padding: 10px 16px; }
+    .view[hidden] { display: none; }
+
+    .ghost, .outline, .danger, .mini {
+      border: 1px solid var(--line); background: transparent; color: var(--ink);
+      border-radius: 999px; min-height: 40px; padding: 0 16px;
+    }
+    .ghost:hover, .outline:hover, .danger:hover, .mini:hover { border-color: #7c8384; background: var(--raised); }
+    .outline { color: var(--lime); border-color: #5f7830; }
+    .danger { color: var(--red); border-color: #74403c; }
+    .mini { min-height: 30px; padding: 0 11px; font-size: 12px; color: var(--muted); }
+    .transport { border: 0; border-radius: 999px; background: var(--lime); color: #17200d; height: 38px; min-width: 112px; padding: 0 18px; font-weight: 800; }
+    .transport.running { background: var(--orange); color: #221308; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    .transport:disabled { opacity: .45; cursor: not-allowed; }
+
+    .song-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 22px; }
+    #view-live .song-head { min-height: 60px; margin-bottom: 8px; align-items: center; }
+    .current-song-context { min-width: 0; }
+    .current-song-context h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .up-next-context { margin-left: auto; min-width: 150px; padding-left: 20px; border-left: 1px solid var(--line); }
+    .up-next-context strong { display: block; margin-top: 3px; font-size: 16px; white-space: nowrap; }
+    .set-list-shortcut { min-height: 34px; }
+    h1 { font-size: clamp(30px, 4vw, 54px); line-height: .95; letter-spacing: -.05em; font-weight: 700; }
+    .meta { display: flex; gap: 18px; margin-top: 12px; color: var(--muted); }
+    .meta strong { color: var(--ink); font-size: 16px; margin-right: 4px; }
+
+    .live-grid { display: block; height: calc(100% - 68px); min-height: 0; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    .panel-head { padding: 10px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .panel-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+    .panel-body { padding: 18px 20px; display: grid; gap: 14px; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--muted); font-size: 11px; }
+    .source-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #262c2d; color: var(--muted); font-size: 12px; }
+    .source-row strong { color: var(--ink); }
+    .warning-row { align-items: flex-start; background: #ff6f6112; color: #f6c1bb; }
+    .warning-row strong { color: var(--red); }
+
+    .lyrics { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .lyric-stage { --live-lyric-size: 32px; flex: 1; padding: 12px 8px; display: grid; align-content: center; gap: 14px; }
+    .lyric-stage.cue-flash { animation: cue-flash .24s steps(2, end); }
+    @keyframes cue-flash {
+      0%, 100% { background: transparent; }
+      50% { background: #c9f36b22; }
+    }
+    .lyric-line { color: var(--dim); font-size: var(--live-lyric-size); line-height: 1.05; letter-spacing: -.03em; transition: color .2s ease, transform .2s ease; display: flex; align-items: baseline; justify-content: center; gap: 14px; text-align: center; }
+    .lyric-line.hidden-line { display: none; }
+    .lyric-line.current { color: var(--ink); }
+    .lyric-copy { min-width: 0; }
+    .cue-chip { display: inline-flex; align-items: center; flex: 0 0 auto; border: 1px solid #728d38; border-radius: 999px; padding: 6px 11px; color: var(--lime); font-size: max(12px, calc(var(--live-lyric-size) * .42)); font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+    .instrumental-content { width: 100%; display: grid; align-content: center; gap: 24px; }
+    .instrumental-wrap { display: grid; place-items: center; }
+    .instrumental-chip { width: min(620px, 100%); border: 2px solid var(--lime); border-radius: 18px; padding: 18px 24px; color: var(--lime); text-align: center; font-size: clamp(24px, 3.5vw, 46px); font-weight: 850; line-height: .95; letter-spacing: -.055em; }
+    .instrumental-chip.urgent { padding: clamp(22px, 4vw, 40px); font-size: clamp(30px, 5vw, 64px); }
+    .instrumental-chip small { display: block; margin-top: 12px; color: var(--ink); font-size: clamp(14px, 2vw, 22px); font-weight: 700; letter-spacing: .01em; }
+    .instrumental-chip .countdown-value { color: var(--lime); font-size: clamp(34px, 7vw, 92px); line-height: .8; }
+    .instrumental-chip:not(.urgent) .countdown-value { font-size: clamp(14px, 2vw, 22px); }
+    .instrumental-upcoming { display: grid; gap: 14px; }
+    .instrumental-upcoming .lyric-line { width: 100%; }
+
+    .timeline { padding: 8px 20px; border-bottom: 1px solid var(--line); }
+    .track { height: 5px; border-radius: 10px; background: #2f3536; position: relative; overflow: hidden; }
+    .track-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--lime); }
+    .track-meta { display: none; }
+    .bar-readout { color: var(--lime); font-weight: 800; }
+    .start-countdown { display: block; margin-top: 6px; }
+    .start-countdown[hidden] { display: none; }
+    .countdown-track { height: 4px; border-radius: 10px; background: #2f3536; overflow: hidden; }
+    .countdown-track div { height: 100%; width: 0; background: var(--lime); transition: width .08s linear; }
+
+    .cue-main { border: 1px solid var(--line); background: #121617; border-radius: 9px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .cue-main strong { display: block; font-size: 18px; margin-top: 4px; }
+    .cue-countdown { font-size: 34px; font-weight: 800; color: var(--lime); font-variant-numeric: tabular-nums; line-height: 1; }
+    .cue-countdown small { display: block; font-size: 10px; letter-spacing: .14em; color: var(--dim); font-weight: 800; }
+    .cue-row { display: flex; justify-content: space-between; gap: 14px; color: var(--muted); border-bottom: 1px solid #262c2d; padding-bottom: 10px; }
+    .cue-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .cue-row span:last-child { color: var(--ink); text-align: right; }
+    .control-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    .live-surface { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: transparent; border: 0; border-radius: 0; }
+    .live-surface-body { display: block; flex: 1; min-height: 0; }
+    .live-surface .panel-head { padding: 8px 0; }
+    .live-surface .timeline { padding-left: 0; padding-right: 0; }
+    .live-surface .live-actions { padding-left: 0; padding-right: 0; }
+    .live-surface .lyric-stage { height: 100%; overflow: hidden; }
+    .song-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .live-actions { min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--line); }
+    .live-actions button { min-height: 34px; padding: 0 13px; white-space: nowrap; }
+    .live-actions .control-row { display: contents; }
+    .live-actions .song-navigation { display: contents; }
+    .audio-toggle { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .audio-toggle input { width: 18px; height: 18px; accent-color: var(--lime); }
+    .audio-toggle span { color: var(--dim); font-size: 12px; }
+
+    .set-row { border-bottom: 1px solid #262c2d; }
+    .set-row:last-child { border-bottom: 0; }
+    .set-button { width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; background: none; border: 0; color: var(--muted); padding: 13px 20px; text-align: left; }
+    .set-button:hover { color: var(--ink); background: #1c2122; }
+    .set-row.current .set-button { color: var(--ink); box-shadow: inset 3px 0 var(--lime); }
+    .set-index { color: var(--lime); font-variant-numeric: tabular-nums; }
+    .set-title { font-weight: 650; }
+    .set-button .nav-count { white-space: nowrap; }
+
+    .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+    #view-create .config-grid { grid-template-columns: minmax(0, 760px); }
+    .list-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #262c2d; }
+    .list-row:last-child { border-bottom: 0; }
+    .list-row .sub { color: var(--dim); font-size: 12px; margin-top: 3px; }
+    .row-actions { display: flex; gap: 6px; }
+    .set-order-row { grid-template-columns: 26px 1fr auto; touch-action: none; }
+    .drag-handle { width: 26px; height: 34px; border: 0; background: transparent; color: var(--dim); cursor: grab; font-size: 20px; line-height: 1; padding: 0; touch-action: none; }
+    .drag-handle:active { cursor: grabbing; color: var(--lime); }
+    .set-order-row.dragging { opacity: .45; background: #c9f36b0b; }
+    .set-order-row.drop-target { box-shadow: inset 0 2px var(--lime); }
+    .detail-line { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid #262c2d; color: var(--muted); font-size: 13px; }
+    .detail-line:last-child { border-bottom: 0; padding-bottom: 0; }
+    .detail-line span:last-child { color: var(--ink); text-align: right; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+    input, textarea, select { width: 100%; background: #101314; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 10px; outline: 0; }
+    input:focus, textarea:focus, select:focus { border-color: var(--lime); box-shadow: 0 0 0 3px #c9f36b22; }
+    textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+    #newLyrics { height: min(55vh, 680px); min-height: 420px; }
+    .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label[hidden] { display: none; }
+    .field-label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+    .tempo-tools { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; }
+    .tempo-tools .field-label { grid-column: 1 / -1; }
+    .tempo-tools span { color: var(--dim); font-size: 12px; }
+    .note { color: var(--dim); font-size: 12px; line-height: 1.5; }
+    .empty { padding: 22px 20px; color: var(--dim); }
+    .advanced-config { border-top: 1px solid var(--line); }
+    .advanced-config summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: 12px; font-weight: 750; }
+    .advanced-config summary:hover { color: var(--ink); }
+    code { color: var(--lime); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95em; }
+
+    .panic-screen { position: fixed; inset: 0; background: #0a0d0d; z-index: 40; display: flex; flex-direction: column; padding: 8px 12px 10px; }
+    .panic-screen[hidden] { display: none; }
+    .panic-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 7px; }
+    .panic-title { display: flex; align-items: baseline; gap: 14px; }
+    .panic-title h2 { font-size: 18px; letter-spacing: -.03em; }
+    .panic-flag { color: var(--red); font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+    .panic-actions { display: flex; align-items: center; gap: 12px; }
+    .panic-metronome-toggle { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; white-space: nowrap; }
+    .panic-metronome-toggle input { width: 18px; height: 18px; accent-color: var(--lime); }
+    .panic-sheet { --panic-font: 16px; flex: 1; overflow: hidden; margin-top: 7px; columns: 2; column-gap: 20px; column-rule: 1px solid #232828; }
+    .panic-block { break-inside: avoid; margin-bottom: 4px; }
+    .panic-block h3 { color: var(--lime); font-size: calc(var(--panic-font) * .7); line-height: 1; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 1px; }
+    .panic-block p { font-size: var(--panic-font); line-height: 1.04; margin: 0; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; background: #000b; }
+    .modal-backdrop[hidden] { display: none; }
+    .modal { width: min(520px, 100%); max-height: min(680px, 90vh); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 70px #000a; }
+    .modal-head { padding: 20px; display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { font-size: 24px; letter-spacing: -.04em; }
+    .modal-body { padding: 20px; display: grid; gap: 12px; }
+    .modal-close { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); font-size: 21px; }
+    .modal-close:hover { background: var(--raised); }
+
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 50; background: var(--lime); color: #17200d; border-radius: 999px; padding: 12px 18px; font-weight: 800; opacity: 0; transform: translateY(16px); transition: .18s ease; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.alert { background: var(--red); color: #2a0d0a; }
+    @media (prefers-reduced-motion: reduce) {
+      .lyric-stage.cue-flash { animation: none; background: #c9f36b22; }
+    }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; align-content: start; }
+      .shell { grid-template-columns: minmax(0, 1fr) max-content; grid-template-rows: 52px minmax(0, 1fr); }
+      .sidebar { grid-column: 1; grid-row: 1; border-right: 0; border-bottom: 1px solid var(--line); height: 52px; padding: 0 8px 0 12px; gap: 8px; flex-direction: row; flex-wrap: nowrap; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+      .sidebar::-webkit-scrollbar { display: none; }
+      main { display: contents; }
+      .shell.menu-collapsed { grid-template-columns: minmax(0, 1fr) max-content; }
+      .sidebar .brand, .sidebar .menu-toggle { display: none; }
+      .menu-collapsed .sidebar { height: 52px; }
+      .nav-group, .menu-collapsed .nav-group { display: contents; }
+      .nav-label { display: none; }
+      .nav-item { flex: 0 0 auto; min-height: 34px; padding: 8px 10px; white-space: nowrap; }
+      .menu-collapsed .nav-item { justify-content: space-between; padding: 8px 10px; font-size: inherit; }
+      .menu-collapsed .nav-item::before { content: none; }
+      .menu-collapsed .nav-item.active::before { content: none; }
+      .sidebar-footer { display: none; }
+      .live-grid, .config-grid { grid-template-columns: 1fr; }
+      #view-live { height: calc(100svh - 168px); min-height: 0; overflow: hidden; }
+      .live-grid { height: calc(100% - 68px); }
+      .topbar { grid-column: 2; grid-row: 1; position: sticky; top: 0; z-index: 20; width: auto; height: 52px; border-bottom: 1px solid var(--line); padding: 7px 12px; background: var(--black); }
+      .topbar .top-actions { pointer-events: auto; }
+      .view { grid-column: 1 / -1; grid-row: 2; }
+      #view-live { height: calc(100svh - 52px); }
+    }
+    @media (max-width: 620px) {
+      .view { padding-left: 16px; padding-right: 16px; }
+      .topbar { height: 52px; min-height: 52px; flex-direction: row; align-items: center; }
+      #view-live { height: calc(100svh - 52px); }
+      #view-live .song-head { flex-direction: row; align-items: center; gap: 10px; }
+      #view-live #songPosition, #view-live .meta { display: none; }
+      #view-live h1 { font-size: 24px; }
+      .up-next-context { min-width: 0; padding-left: 12px; }
+      .up-next-context strong { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+      .set-list-shortcut { padding: 0 10px; font-size: 12px; }
+      .live-actions { flex-wrap: wrap; overflow: visible; }
+      .audio-toggle span { display: none; }
+      .live-actions .transport { width: auto; }
+      .panic-sheet { columns: 1; }
+      #newLyrics { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark"></span><span>Live Console</span><button class="menu-toggle" id="menuToggle" aria-label="Collapse menu" aria-expanded="true">‹</button></div>
+
+      <div class="nav-group">
+        <div class="nav-label">Perform</div>
+        <button class="nav-item active" data-view="live"><span>Live view</span><span class="nav-count" id="navSetCount">3</span></button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Configure</div>
+        <button class="nav-item" data-view="setlist"><span>Set list</span><span class="nav-count" id="navOrderCount">3</span></button>
+        <button class="nav-item" data-view="library"><span>Song library</span><span class="nav-count" id="navLibraryCount">3</span></button>
+        <button class="nav-item" data-view="create"><span>Add song</span></button>
+        <button class="nav-item" data-view="connectivity"><span>Connectivity</span></button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="topbar-status" hidden>
+          <div class="status-block"><span class="eyebrow">Clock</span><span class="status-value" id="clockState">READY</span></div>
+          <div class="status-block"><span class="eyebrow">Bar</span><span class="status-value bar-readout" id="topBar">001</span></div>
+          <div class="status-block"><span class="eyebrow">Dispatch</span><span class="status-value" id="dispatchState">READY</span></div>
+        </div>
+        <div class="top-actions">
+          <button class="danger" id="panicTop">Panic</button>
+        </div>
+      </header>
+
+      <!-- LIVE VIEW -->
+      <section class="view" id="view-live">
+        <div class="song-head">
+          <div class="current-song-context">
+            <div class="eyebrow" id="songPosition">Song 01 of 03</div>
+            <h1 id="songTitle">—</h1>
+            <div class="meta">
+              <span><strong id="songTempo">0</strong>BPM</span>
+              <span hidden><strong id="songBars">0</strong>bars</span>
+              <span><strong id="songLength">00:00</strong></span>
+            </div>
+          </div>
+          <div class="up-next-context">
+            <div class="eyebrow">Next song</div>
+            <strong id="cueNextSong">—</strong>
+          </div>
+          <button class="outline set-list-shortcut" id="openSetButton">Set list</button>
+        </div>
+
+        <div class="live-grid">
+          <section class="live-surface">
+            <div class="panel-head">
+              <h2 id="liveSectionLabel">—</h2>
+            </div>
+            <div class="timeline">
+              <div class="track"><div class="track-fill" id="trackFill"></div></div>
+              <div class="track-meta"><span id="timeReadout">00:00 / 00:00</span><span class="bar-readout" id="barReadout">BAR 001 / 000</span></div>
+              <div class="start-countdown" id="startCountdown" hidden>
+                <div class="countdown-track"><div id="countdownFill"></div></div>
+              </div>
+            </div>
+            <div class="live-surface-body">
+              <div class="lyric-stage" id="lyricStage"></div>
+            </div>
+            <div class="live-actions" aria-label="Live controls">
+              <div class="control-row">
+                <button class="transport" id="transportButton">Start</button>
+                <button class="ghost" id="nextSectionButton">Next section</button>
+                <button class="ghost" id="extendButton">Extend ×1</button>
+              </div>
+              <div class="song-navigation">
+                <button class="ghost" id="previousSongButton">Previous</button>
+                <button class="ghost" id="nextSongButton">Next</button>
+              </div>
+              <label class="audio-toggle"><input id="metronomeToggle" type="checkbox" checked> Metronome <span>right channel</span></label>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- SET LIST VIEW -->
+      <section class="view" id="view-setlist" hidden>
+        <div class="song-head">
+          <div><div class="eyebrow">Configure</div><h1>Set list</h1></div>
+        </div>
+        <div class="config-grid">
+          <section class="panel">
+            <div class="panel-head"><h2>Performance order</h2><span class="pill" id="setListCount">0 songs</span></div>
+            <div id="setListEditor"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Available songs</h2><span class="pill">Not in set</span></div>
+            <div id="availableSongs"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- LIBRARY VIEW -->
+      <section class="view" id="view-library" hidden>
+        <div class="song-head">
+          <div><div class="eyebrow">Configure</div><h1>Song library</h1></div>
+        </div>
+        <section class="panel">
+          <div class="panel-head"><h2>All songs</h2><div class="panel-head-actions"><span class="pill" id="libraryCount">0 songs</span><button class="mini" id="resetLocalButton">Reset local edits</button><button class="mini" id="exportShowButton">Export show</button><button class="mini" id="importShowButton">Import show</button><input id="importShowInput" type="file" accept="application/json,.json" hidden></div></div>
+          <div class="source-row"><span id="songSourceStatus">Loading song data...</span><strong>Static file: songs/show.json</strong></div>
+          <div class="source-row warning-row" id="importWarningRow" hidden><span>Importing a show replaces the local browser copy. Export first if you want to keep changes made on this device.</span><strong>Overwrite risk</strong></div>
+          <div id="libraryList"></div>
+        </section>
+      </section>
+
+      <!-- CREATE VIEW -->
+      <section class="view" id="view-create" hidden>
+        <div class="song-head">
+          <div><div class="eyebrow">Configure</div><h1 id="songFormTitle">Add a song</h1></div>
+        </div>
+        <div class="config-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Song details</h2>
+            </div>
+            <div class="panel-body">
+              <label>Title<input id="newTitle" placeholder="Song title"></label>
+              <div class="field-pair">
+                <label>Timing basis<select id="lengthMode"><option value="tempo">I know the BPM</option><option value="duration">I know the duration</option></select></label>
+                <label>Length (bars, optional)<input id="newBars" type="number" min="1" placeholder="Calculated from sections"></label>
+              </div>
+              <div class="field-pair">
+                <label id="tempoField">Tempo (BPM)<input id="newTempo" type="number" min="30" max="240" placeholder="108"></label>
+                <div class="tempo-tools" id="tempoTapField"><span class="field-label">Set tempo by tapping</span><button class="mini" id="tapTempoButton" type="button">Tap tempo</button><span id="tapTempoStatus">Tap 4 times</span></div>
+                <label id="durationField" hidden>Total duration<input id="newDuration" placeholder="7:07" inputmode="numeric"></label>
+              </div>
+              <div class="note" id="timingSummary">Choose a timing basis to calculate the other value.</div>
+              <label for="newLyrics">Lyrics by section length</label>
+              <p class="note">Start each section with its length and name: <code>4 Intro</code>, <code>10 Verse</code>, <code>12 Chorus</code>. Add <code>@2 Cue text</code> for an offset of 2 bars from that section's start. A blank line inside a section is a 1-bar pause. Total song length is calculated from the section lengths.</p>
+              <textarea id="newLyrics" aria-label="Lyrics by section length" placeholder="4 Intro&#10;&#10;10 Verse 1&#10;The city fades behind the glass&#10;We leave the ordinary low&#10;&#10;12 Chorus&#10;Northern lights, carry us home&#10;Every shadow turns to gold&#10;@2 Chorus starts&#10;&#10;24 Guitar solo&#10;@20 Solo ends"></textarea>
+              <details class="advanced-config">
+                <summary>Advanced configuration</summary>
+                <div class="panel-body">
+                  <label>Stem file<input id="newStem" placeholder="song-name.wav"></label>
+                  <label for="newAutomation">Automation, one per line</label>
+                  <p class="note">One command per line: <code>bar | target | preset</code>. E.g. 12 | scene | intro</p>
+                  <textarea id="newAutomation" aria-label="Automation, one per line" placeholder="1 | scene | intro&#10;33 | guitar | wide-delay&#10;65 | lights | chorus-open"></textarea>
+                </div>
+              </details>
+              <div class="row-actions">
+                <button class="outline" id="addSongButton">Create song</button>
+                <button class="ghost" id="cancelEditButton" hidden>Cancel editing</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- CONNECTIVITY VIEW -->
+      <section class="view" id="view-connectivity" hidden>
+        <div class="song-head">
+          <div><div class="eyebrow">System</div><h1>Connectivity</h1></div>
+        </div>
+        <section class="panel" style="max-width:560px">
+          <div class="panel-head"><h2>ESP32</h2><span class="pill" id="connectivityPill">OFFLINE</span></div>
+          <div class="panel-body">
+            <div class="link-state"><span class="dot" id="linkDot"></span><span id="linkText">ESP32 not connected</span></div>
+            <button class="outline" id="connectButton">Connect ESP32</button>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="setModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="setModalTitle">
+      <div class="modal-head"><div><div class="eyebrow">Tonight</div><h2 id="setModalTitle">Set list</h2></div><button class="modal-close" id="setModalClose" aria-label="Close set list">×</button></div>
+      <div id="setModalBody"></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="deleteModal" hidden>
+    <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-describedby="deleteModalMessage">
+      <div class="modal-head"><div><div class="eyebrow">Confirm deletion</div><h2 id="deleteModalTitle">Delete song?</h2></div><button class="modal-close" id="deleteModalClose" aria-label="Close delete confirmation">×</button></div>
+      <div class="modal-body">
+        <p id="deleteModalMessage" class="note">This cannot be undone.</p>
+        <div class="row-actions" style="justify-content:flex-end">
+          <button class="ghost" id="deleteCancelButton">Cancel</button>
+          <button class="danger" id="deleteConfirmButton">Delete song</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="importModal" hidden>
+    <section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="importModalTitle" aria-describedby="importModalMessage">
+      <div class="modal-head"><div><div class="eyebrow">Confirm import</div><h2 id="importModalTitle">Overwrite local edits?</h2></div><button class="modal-close" id="importModalClose" aria-label="Close import confirmation">×</button></div>
+      <div class="modal-body">
+        <p id="importModalMessage" class="note">Importing a show will replace the songs and set list saved in this browser. Export your current show first if these edits are not already in songs/show.json.</p>
+        <div class="row-actions" style="justify-content:flex-end">
+          <button class="ghost" id="importCancelButton">Cancel</button>
+          <button class="danger" id="importConfirmButton">Import and overwrite</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="panic-screen" id="panicScreen" hidden>
+    <div class="panic-head">
+      <div class="panic-title">
+        <span class="panic-flag">PANIC — DISPATCH STOPPED</span>
+        <h2 id="panicTitle">—</h2>
+        <span class="note" id="panicMeta">—</span>
+      </div>
+      <div class="panic-actions">
+        <label class="panic-metronome-toggle"><input id="panicMetronomeToggle" type="checkbox" checked> Metronome</label>
+        <button class="outline" id="panicExit">Resume control</button>
+      </div>
+    </div>
+    <div class="panic-sheet" id="panicSheet"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const fallbackLibrary = [
+      {
+        id: "northern-lights", title: "Northern Lights", tempo: 108, bars: 192,
+        sections: [
+          { start: 1, end: 17, label: "Intro", lines: [] },
+          { start: 17, end: 33, label: "Verse 1", lines: ["The city fades behind the glass", "We leave the ordinary low", "Nothing here is holding on", "Everything is letting go"] },
+          { start: 33, end: 49, label: "Chorus", lines: ["Northern lights, carry us home", "Every shadow turns to gold", "Hold the night, don't let it go", "Northern lights, carry us home"] },
+          { start: 49, end: 65, label: "Verse 2", lines: ["We drive until the signal breaks", "The radio becomes a hum", "You said the sky would answer us", "So we waited for it to come"] },
+          { start: 65, end: 81, label: "Chorus", lines: ["Northern lights, carry us home", "Every shadow turns to gold", "Hold the night, don't let it go", "Northern lights, carry us home"] },
+          { start: 81, end: 105, label: "Guitar solo", lines: [] },
+          { start: 105, end: 121, label: "Bridge", lines: ["We are more than what we know", "More than what we carry", "Let it burn a little longer", "Let it glow"] },
+          { start: 121, end: 161, label: "Final chorus", lines: ["Northern lights, carry us home", "Every shadow turns to gold", "Hold the night, don't let it go", "Northern lights, carry us home", "Carry us home", "Carry us home"] },
+          { start: 161, end: 193, label: "Outro", lines: ["Let it glow"] }
+        ],
+        events: [
+          { bar: 1, name: "Intro atmosphere", target: "lights", value: "indigo haze" },
+          { bar: 17, name: "Open the room", target: "guitar", value: "dry to room" },
+          { bar: 33, name: "Chorus lift", target: "lights", value: "white expansion" },
+          { bar: 33, name: "Chorus guitar", target: "guitar", value: "wide delay" },
+          { bar: 33, name: "Vocal throw", target: "voice", value: "large reverb" },
+          { bar: 81, name: "Solo spotlight", target: "lights", value: "narrow beam" },
+          { bar: 81, name: "Solo tone", target: "guitar", value: "lead drive" },
+          { bar: 105, name: "Solo end", target: "performer", value: "return to bridge", cue: true },
+          { bar: 121, name: "Final chorus", target: "all", value: "full bloom" },
+          { bar: 161, name: "Release", target: "lights", value: "fade to black" }
+        ]
+      },
+      {
+        id: "static-hearts", title: "Static Hearts", tempo: 124, bars: 160,
+        sections: [
+          { start: 1, end: 9, label: "Count-in", lines: [] },
+          { start: 9, end: 41, label: "Verse 1", lines: ["We were static hearts", "Waiting for a signal", "Turn the voltage up", "Let the room become us"] },
+          { start: 41, end: 65, label: "Chorus", lines: ["No way back tonight", "Static hearts alive", "Burning through the wire", "No way back tonight"] },
+          { start: 65, end: 97, label: "Verse 2", lines: ["You said the noise would settle", "It never settled down", "We learned to love the friction", "We learned to hold the sound"] },
+          { start: 97, end: 113, label: "Drum breakdown", lines: [] },
+          { start: 113, end: 161, label: "Final chorus", lines: ["No way back tonight", "Static hearts alive", "Burning through the wire", "Static hearts alive"] }
+        ],
+        events: [
+          { bar: 1, name: "Start pulse", target: "lights", value: "red pulse" },
+          { bar: 41, name: "Guitar drive", target: "guitar", value: "edge drive" },
+          { bar: 65, name: "Voice widen", target: "voice", value: "double" },
+          { bar: 97, name: "Drum lift", target: "drums", value: "open room" },
+          { bar: 113, name: "Final surge", target: "all", value: "full red" }
+        ]
+      },
+      {
+        id: "afterimage", title: "Afterimage", tempo: 92, bars: 224,
+        sections: [
+          { start: 1, end: 33, label: "Intro", lines: [] },
+          { start: 33, end: 65, label: "Verse 1", lines: ["Stay with the afterimage", "A color left behind", "The room is breathing slowly", "I can feel it in the wires"] },
+          { start: 65, end: 97, label: "Chorus", lines: ["Stay until the morning", "Then disappear in light", "Stay until the morning", "Nothing here to fight"] },
+          { start: 97, end: 145, label: "Instrumental", lines: [] },
+          { start: 145, end: 225, label: "Final section", lines: ["Stay until the morning", "Then disappear in light", "Then disappear", "Then disappear in light"] }
+        ],
+        events: [
+          { bar: 1, name: "Soft start", target: "lights", value: "warm dusk" },
+          { bar: 33, name: "Guitar shimmer", target: "guitar", value: "freeze texture" },
+          { bar: 65, name: "Vocal space", target: "voice", value: "long tail" },
+          { bar: 97, name: "Drum bloom", target: "drums", value: "wide room" },
+          { bar: 145, name: "Afterimage", target: "all", value: "slow shimmer" }
+        ]
+      }
+    ];
+
+    const staticShowPath = "./songs/show.json";
+    const storageKey = "live-console-show-v1";
+    const library = [];
+    let savedShow = null;
+    let hasLocalOverrides = false;
+    let staticLoadState = "loading";
+    let setList = [];
+    let currentIndex = 0;
+    let running = false;
+    let countdownStartedAt = 0;
+    let countdownRemaining = 0;
+    let countdownDuration = 0;
+    const countInBeats = 4;
+    let panicActive = false;
+    let elapsed = 0;
+    let lastFrame = 0;
+    let serialPort = null;
+    let serialWriter = null;
+    let audioContext = null;
+    let metronomeGain = null;
+    let lastMetronomeBeat = -1;
+    let lastCueCountdownBeat = -1;
+    let panicMetronomeElapsed = 0;
+    let lastPanicMetronomeBeat = -1;
+    let pendingDeleteId = null;
+    let pendingImportFile = null;
+    let editingSongId = null;
+    let tempoTaps = [];
+    const dispatched = new Set();
+
+    const $ = id => document.getElementById(id);
+    const cloneShow = show => JSON.parse(JSON.stringify(show));
+    const fallbackShow = () => ({ version: 1, library: cloneShow(fallbackLibrary), setList: fallbackLibrary.map(song => song.id) });
+    const songById = id => library.find(song => song.id === id);
+    const currentSong = () => songById(setList[currentIndex]);
+    const nextSong = () => songById(setList[currentIndex + 1]);
+    const validViews = ["live", "setlist", "library", "create", "connectivity"];
+    const viewFromUrl = () => {
+      const view = new URLSearchParams(window.location.search).get("view");
+      return validViews.includes(view) ? view : "live";
+    };
+    const songIdFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const queryId = params.get("song");
+      const hashId = window.location.hash.replace(/^#(?:song=)?/, "");
+      return queryId || hashId || null;
+    };
+    function syncSongUrl() {
+      const song = currentSong();
+      if (!song) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set("song", song.id);
+      url.hash = "";
+      window.history.replaceState(null, "", url);
+    }
+    function syncViewUrl(view) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", view);
+      window.history.replaceState(null, "", url);
+    }
+    const barSeconds = song => 4 * 60 / song.tempo;
+    let extendedBars = 0;
+    const songSeconds = song => song.bars * barSeconds(song) + (song === currentSong() ? extendedBars * barSeconds(song) : 0);
+    const formatTime = seconds => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+    function currentBar() {
+      const song = currentSong();
+      if (!song) return 1;
+      const totalBars = song.bars + extendedBars;
+      return Math.min(totalBars, Math.floor(elapsed / barSeconds(song)) + 1);
+    }
+
+    // Splits each section's lines evenly across its bar range.
+    function lyricLines(song) {
+      return song.sections.flatMap(section => {
+        const slots = section.lines.length;
+        if (!slots) return [];
+        const span = (section.end - section.start) / slots;
+        return section.lines.flatMap((text, index) => text ? [{
+          bar: Math.round(section.start + index * span),
+          endBar: Math.round(section.start + (index + 1) * span),
+          text,
+          label: section.label
+        }] : []);
+      });
+    }
+
+    function sectionAt(bar) {
+      const song = currentSong();
+      return song?.sections.find(section => bar >= section.start && bar < section.end) || song?.sections.at(-1) || null;
+    }
+
+    function validateShowData(data) {
+      const validLibrary = Array.isArray(data?.library) && data.library.every(song =>
+        song && typeof song.id === "string" && typeof song.title === "string" &&
+        Number.isFinite(song.tempo) && Number.isFinite(song.bars) && Array.isArray(song.sections) &&
+        Array.isArray(song.events)
+      );
+      if (!validLibrary || !Array.isArray(data?.setList)) return null;
+      const validIds = new Set(data.library.map(song => song.id));
+      return {
+        version: Number(data.version) || 1,
+        library: data.library,
+        setList: data.setList.filter(id => validIds.has(id))
+      };
+    }
+
+    function applyShowData(data) {
+      const show = validateShowData(data);
+      if (!show) return false;
+      library.splice(0, library.length, ...show.library);
+      setList = show.setList;
+      currentIndex = setList.length ? Math.min(currentIndex, setList.length - 1) : 0;
+      elapsed = 0;
+      running = false;
+      countdownRemaining = 0;
+      countdownDuration = 0;
+      return true;
+    }
+
+    async function loadStaticShow() {
+      try {
+        const response = await fetch(staticShowPath, { cache: "no-cache" });
+        if (!response.ok) throw new Error(`Unable to load ${staticShowPath}`);
+        const show = validateShowData(await response.json());
+        if (!show) throw new Error(`${staticShowPath} is not a valid show file`);
+        staticLoadState = "loaded";
+        return show;
+      } catch (error) {
+        staticLoadState = "fallback";
+        console.warn(error);
+        return fallbackShow();
+      }
+    }
+
+    async function hydrateShow() {
+      applyShowData(await loadStaticShow());
+      try { savedShow = JSON.parse(localStorage.getItem(storageKey) || "null"); } catch {}
+      if (validateShowData(savedShow)) {
+        applyShowData(savedShow);
+        hasLocalOverrides = true;
+      }
+      const linkedSongIndex = setList.indexOf(songIdFromUrl());
+      if (linkedSongIndex >= 0) currentIndex = linkedSongIndex;
+      updateTimingSummary();
+      renderAll();
+      setActiveView(viewFromUrl());
+    }
+
+    function parseSections(raw, bars) {
+      const blocks = [];
+      let block = [];
+      let blankLines = 0;
+      const isHeader = line => /^\d+\s*[-–]\s*\d+(?:\s+.*)?$/.test(line) || /^\d+(?:\s+.*)?$/.test(line);
+      raw.split("\n").forEach(rawLine => {
+        const line = rawLine.trim();
+        if (!line) {
+          blankLines += 1;
+          return;
+        }
+        if (isHeader(line) && block.length) {
+          const pauses = Math.max(0, blankLines - 1);
+          block.push(...Array(pauses).fill(""));
+          blocks.push(block);
+          block = [line];
+        } else {
+          if (block.length && blankLines && block.length > 1) block.push(...Array(blankLines).fill(""));
+          block.push(line);
+        }
+        blankLines = 0;
+      });
+      if (block.length) blocks.push(block);
+      const sections = [];
+      const cues = [];
+      const error = message => ({ sections: [], cues: [], error: message });
+      const usesAbsoluteRanges = blocks.some(block => /^\d+\s*[-–]\s*\d+(?:\s+.*)?$/.test(block[0]));
+      let nextStart = 1;
+      for (const block of blocks) {
+        const absoluteMatch = block[0].match(/^(\d+)\s*[-–]\s*(\d+)(?:\s+(.*))?$/);
+        const relativeMatch = block[0].match(/^(\d+)(?:\s+(.+))?$/);
+        if (usesAbsoluteRanges && !absoluteMatch) return error(`Invalid section "${block[0]}". Use start-end Section name.`);
+        if (!usesAbsoluteRanges && !relativeMatch) return error(`Invalid section "${block[0]}". Use length Section name.`);
+        const start = absoluteMatch ? Number(absoluteMatch[1]) : nextStart;
+        const endInclusive = absoluteMatch ? Number(absoluteMatch[2]) : start + Number(relativeMatch[1]) - 1;
+        const end = endInclusive + 1;
+        if (!Number.isInteger(start) || !Number.isInteger(endInclusive) || start < 1 || endInclusive < start) return error(`Section "${block[0]}" has an invalid length.`);
+        if (usesAbsoluteRanges && bars && endInclusive > bars) return error(`Section ${start}-${endInclusive} must fit within bars 1-${bars}.`);
+        if (!absoluteMatch && Number(relativeMatch[1]) < 1) return error(`Section "${block[0]}" must be at least 1 bar long.`);
+        const sectionLines = [];
+        for (const line of block.slice(1)) {
+          if (!line) {
+            sectionLines.push("");
+            continue;
+          }
+          if (!line.startsWith("@")) {
+            sectionLines.push(line);
+            continue;
+          }
+          const cueMatch = line.match(/^@(\d+)\s+(.+)$/);
+          const cueText = cueMatch ? cueMatch[2].trim() : "";
+          const cueOffset = cueMatch ? Number(cueMatch[1]) : 0;
+          const cueBar = absoluteMatch ? cueOffset : start + cueOffset;
+          const cueInRange = absoluteMatch ? cueBar >= start && cueBar <= endInclusive : cueOffset >= 0 && cueOffset <= endInclusive - start;
+          if (!cueMatch || !cueText || !cueInRange) return error(`Cue "${line}" must use @bar text with a bar inside this section.`);
+          cues.push({
+            bar: cueBar,
+            name: cueText,
+            target: "performer",
+            value: "cue",
+            cue: true
+          });
+        }
+        const label = (absoluteMatch ? absoluteMatch[3] : relativeMatch[2]) || "Section";
+        sections.push({ start, end, label: label.trim(), lines: sectionLines });
+        nextStart = end;
+      }
+      for (let index = 0; index < sections.length; index += 1) {
+        const section = sections[index];
+        const previous = sections[index - 1];
+        if (index === 0 && section.start !== 1) return error("Sections must start at bar 1.");
+        if (previous && section.start !== previous.end) return error(`Section ranges must be continuous: bar ${previous.end} should follow the previous range.`);
+      }
+      const calculatedBars = sections.length ? sections.at(-1).end - 1 : bars;
+      if (sections.length && usesAbsoluteRanges && bars && sections.at(-1).end !== bars + 1) return error(`Sections must end at bar ${bars}.`);
+      if (sections.length) return { sections, cues, bars: calculatedBars };
+      const lines = raw.split("\n").map(line => line.trim()).filter(Boolean);
+      return lines.length && bars ? { sections: [{ start: 1, end: bars + 1, label: "Song", lines }], cues, bars } : { sections: [], cues, bars };
+    }
+
+    function parseAutomation(raw) {
+      return raw.split("\n").map(line => {
+        const [bar, action, value] = line.split("|").map(part => part.trim());
+        return { bar: Number(bar), name: action, target: action, value, cue: false };
+      }).filter(event => Number.isInteger(event.bar) && event.bar > 0 && event.target && event.value);
+    }
+
+    function serializeSections(song) {
+      return song.sections.map((section, index) => {
+        const sectionCues = song.events.filter(event =>
+          event.cue && event.bar >= section.start &&
+          (index === song.sections.length - 1 ? event.bar <= section.end : event.bar < section.end)
+        );
+        return [
+          `${section.end - section.start} ${section.label}`,
+          ...section.lines,
+          ...sectionCues.map(event => `@${event.bar - section.start} ${event.name}`)
+        ].join("\n");
+      }).join("\n\n");
+    }
+
+    function serializeAutomation(song) {
+      return song.events
+        .filter(event => !event.cue && !(event.name === "Song start" && event.target === "lights" && event.value === "default scene"))
+        .map(event => `${event.bar} | ${event.target} | ${event.value}`)
+        .join("\n");
+    }
+
+    function parseDuration(value) {
+      const parts = value.trim().split(":").map(Number);
+      if (parts.length === 1 && Number.isFinite(parts[0])) return parts[0] * 60;
+      if (parts.length === 2 && parts.every(Number.isFinite)) return parts[0] * 60 + parts[1];
+      return NaN;
+    }
+
+    function tapTempo() {
+      const now = performance.now();
+      const previous = tempoTaps.at(-1);
+      if (previous && now - previous > 2000) tempoTaps = [];
+      tempoTaps.push(now);
+      if (tempoTaps.length < 4) {
+        $("tapTempoStatus").textContent = `${4 - tempoTaps.length} more tap${tempoTaps.length === 3 ? "" : "s"}`;
+        return;
+      }
+      const intervals = tempoTaps.slice(1).map((time, index) => time - tempoTaps[index]);
+      const bpm = Math.round(60000 / (intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length));
+      if (bpm < 30 || bpm > 240) {
+        tempoTaps = [];
+        $("tapTempoStatus").textContent = "Use a tempo from 30–240 BPM";
+        return;
+      }
+      $("newTempo").value = bpm;
+      $("tapTempoStatus").textContent = `${bpm} BPM`;
+      tempoTaps = [now];
+      updateTimingSummary();
+    }
+
+    function updateTimingSummary() {
+      const mode = $("lengthMode").value;
+      const enteredBars = Number($("newBars").value) || null;
+      const parsedLength = parseSections($("newLyrics").value.trim(), null);
+      const bars = enteredBars || parsedLength.bars;
+      const tempoField = $("tempoField");
+      const tempoTapField = $("tempoTapField");
+      const durationField = $("durationField");
+      tempoField.hidden = mode !== "tempo";
+      tempoTapField.hidden = mode !== "tempo";
+      durationField.hidden = mode !== "duration";
+      if (!bars) {
+        $("timingSummary").textContent = "Choose a timing basis to calculate the other value.";
+        return;
+      }
+      if (mode === "tempo") {
+        const tempo = Number($("newTempo").value);
+        $("timingSummary").textContent = tempo ? `${bars} bars = ${formatTime(bars * 4 * 60 / tempo)} at ${tempo} BPM.` : "Enter BPM to calculate the song duration.";
+      } else {
+        const duration = parseDuration($("newDuration").value);
+        $("timingSummary").textContent = duration ? `${bars} bars in ${formatTime(duration)} = ${(bars * 4 * 60 / duration).toFixed(1)} BPM.` : "Enter duration as minutes:seconds to calculate BPM.";
+      }
+    }
+
+    function showToast(message, alert = false) {
+      const toast = $("toast");
+      if (!$("view-live").hidden) {
+        toast.classList.remove("show");
+        return;
+      }
+      toast.textContent = message;
+      toast.classList.toggle("alert", alert);
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function sendCommand(command) {
+      if (panicActive && command.type !== "PANIC" && command.type !== "PANIC_CLEAR") return;
+      const payload = JSON.stringify({ ...command, song: currentSong()?.title ?? null, sentAt: Date.now() }) + "\n";
+      if (serialWriter) serialWriter.write(new TextEncoder().encode(payload)).catch(disconnectSerial);
+      console.log("[ESP32]", payload.trim());
+    }
+
+    function ensureAudio() {
+      if (!audioContext) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) throw new Error("Web Audio is not supported");
+        audioContext = new AudioContext();
+        const panner = audioContext.createStereoPanner();
+        panner.pan.value = 1;
+        metronomeGain = audioContext.createGain();
+        metronomeGain.gain.value = 0.16;
+        metronomeGain.connect(panner).connect(audioContext.destination);
+      }
+      if (audioContext.state === "suspended") audioContext.resume();
+    }
+
+    function playMetronomeClick(accent = false, cueCountdown = false) {
+      const toggle = panicActive ? $("panicMetronomeToggle") : $("metronomeToggle");
+      if (!audioContext || !metronomeGain || !toggle?.checked) return;
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = cueCountdown ? "triangle" : "square";
+      oscillator.frequency.value = cueCountdown ? (accent ? 1900 : 1650) : (accent ? 1500 : 1000);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(1, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (cueCountdown ? 0.11 : 0.065));
+      oscillator.connect(gain).connect(metronomeGain);
+      oscillator.start(now);
+      oscillator.stop(now + (cueCountdown ? 0.115 : 0.07));
+    }
+
+    function updateMetronome() {
+      const song = currentSong();
+      if (!running || !song) return;
+      const beat = Math.floor(elapsed / (60 / song.tempo));
+      if (beat === lastMetronomeBeat) return;
+      lastMetronomeBeat = beat;
+      playMetronomeClick(beat % 4 === 0);
+    }
+
+    function updatePanicMetronome() {
+      const song = currentSong();
+      if (!song) return;
+      const beat = Math.floor(panicMetronomeElapsed / (60 / song.tempo));
+      if (beat === lastPanicMetronomeBeat) return;
+      lastPanicMetronomeBeat = beat;
+      playMetronomeClick(beat % 4 === 0);
+    }
+
+    function persistShow() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ version: 1, library, setList }));
+        hasLocalOverrides = true;
+        renderSourceStatus();
+      } catch {
+        showToast("Unable to save show data", true);
+      }
+    }
+
+    async function resetLocalEdits() {
+      try { localStorage.removeItem(storageKey); } catch {}
+      hasLocalOverrides = false;
+      currentIndex = 0;
+      applyShowData(await loadStaticShow());
+      renderAll();
+      setActiveView("library");
+      showToast("Local edits reset");
+    }
+
+    function setActiveView(view) {
+      validViews.forEach(name => {
+        const panel = $(`view-${name}`);
+        if (name === view) panel.removeAttribute("hidden");
+        else panel.setAttribute("hidden", "");
+      });
+      syncViewUrl(view);
+      if (view === "library") renderLibrary();
+      document.querySelectorAll("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+      if (view === "live") {
+        $("toast").classList.remove("show");
+        requestAnimationFrame(fitLiveLyrics);
+      }
+    }
+
+    function renderAll() {
+      renderLive();
+      renderSetModal();
+      renderSetListEditor();
+      renderLibrary();
+      renderCounts();
+    }
+
+    function renderCounts() {
+      $("navSetCount").textContent = setList.length;
+      $("navOrderCount").textContent = setList.length;
+      $("navLibraryCount").textContent = library.length;
+      $("setListCount").textContent = `${setList.length} song${setList.length === 1 ? "" : "s"}`;
+      $("libraryCount").textContent = `${library.length} song${library.length === 1 ? "" : "s"}`;
+      renderSourceStatus();
+    }
+
+    function renderSourceStatus() {
+      const source = staticLoadState === "loaded" ? staticShowPath : "embedded fallback";
+      $("songSourceStatus").textContent = hasLocalOverrides
+        ? `Using local edits over ${source}. Export to update songs/show.json.`
+        : `Using ${source}. Local edits will be saved in this browser.`;
+      $("resetLocalButton").disabled = !hasLocalOverrides;
+      $("importWarningRow").hidden = !hasLocalOverrides;
+    }
+
+    function renderLive() {
+      const song = currentSong();
+      if (!song) {
+        $("songTitle").textContent = "No songs in set";
+        $("songPosition").textContent = "Set list empty";
+        $("lyricStage").innerHTML = '<p class="note">Add songs to the set list to start a show.</p>';
+        $("transportButton").disabled = true;
+        $("previousSongButton").disabled = true;
+        $("nextSongButton").disabled = true;
+        $("previousSongButton").hidden = true;
+        $("nextSongButton").hidden = true;
+        $("openSetButton").disabled = true;
+        return;
+      }
+      $("transportButton").disabled = false;
+      $("songPosition").textContent = `Song ${String(currentIndex + 1).padStart(2, "0")} of ${String(setList.length).padStart(2, "0")}`;
+      $("songTitle").textContent = song.title;
+      $("songTempo").textContent = song.tempo;
+      $("songBars").textContent = song.bars;
+      $("songLength").textContent = formatTime(songSeconds(song));
+
+      const lines = lyricLines(song);
+      $("lyricStage").innerHTML = lines.length
+        ? lyricMarkup(song)
+        : '<p class="note">Instrumental song — follow the section cues.</p>';
+
+      updateLive();
+    }
+
+    function renderSetModal() {
+      $("setModalBody").innerHTML = setList.length ? setList.map((id, index) => {
+        const song = songById(id);
+        return `<div class="list-row ${index === currentIndex ? "current" : ""}">
+          <button class="set-button" data-modal-song="${id}">
+            <span class="set-index">${String(index + 1).padStart(2, "0")}</span>
+            <span><span class="set-title">${song.title}</span><span class="sub" style="display:block">${song.tempo} BPM · ${song.bars} bars · ${formatTime(songSeconds(song))}</span></span>
+            <span class="nav-count">${index === currentIndex ? "CURRENT" : "LOAD"}</span>
+          </button>
+        </div>`;
+      }).join("") : '<div class="empty">Nothing scheduled tonight.</div>';
+      document.querySelectorAll("[data-modal-song]").forEach(button => button.addEventListener("click", () => {
+        loadSong(setList.indexOf(button.dataset.modalSong));
+        $("setModal").hidden = true;
+      }));
+    }
+
+    function lyricMarkup(song) {
+      return lyricLines(song).map((line, index) => {
+        const cues = song.events.filter(event => event.cue && event.bar >= line.bar && event.bar < line.endBar);
+        return `<div class="lyric-line" data-lyric="${index}">
+          <span class="lyric-copy">${line.text}</span>
+          ${cues.map(event => `<span class="cue-chip">${event.name}</span>`).join("")}
+        </div>`;
+      }).join("");
+    }
+
+    function flashCueBackground() {
+      const stage = $("lyricStage");
+      stage.classList.remove("cue-flash");
+      void stage.offsetWidth;
+      stage.classList.add("cue-flash");
+    }
+
+    function updateLive() {
+      const song = currentSong();
+      if (!song) return;
+      const bar = currentBar();
+      const total = songSeconds(song);
+      const section = sectionAt(bar);
+      const lines = lyricLines(song);
+      const activeIndex = lines.reduce((last, line, index) => (line.bar <= bar ? index : last), -1);
+
+      $("trackFill").style.width = `${Math.min(1, elapsed / total) * 100}%`;
+      $("timeReadout").textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
+      $("barReadout").textContent = `BAR ${String(bar).padStart(3, "0")} / ${song.bars + extendedBars}`;
+      $("topBar").textContent = String(bar).padStart(3, "0");
+      $("liveSectionLabel").textContent = section ? section.label : "—";
+      $("cueNextSong").textContent = nextSong()?.title ?? "Last song of the set";
+      const navigationLocked = running || countdownRemaining > 0;
+      $("previousSongButton").disabled = navigationLocked || currentIndex === 0;
+      $("nextSongButton").disabled = navigationLocked || currentIndex === setList.length - 1;
+      $("previousSongButton").hidden = navigationLocked;
+      $("nextSongButton").hidden = navigationLocked;
+      $("openSetButton").disabled = navigationLocked;
+
+      const stage = $("lyricStage");
+      if (section && !section.lines.length) {
+        const endEvent = song.events.find(event => event.cue && event.bar >= bar && event.bar < section.end);
+        const targetBar = endEvent?.bar || section.end;
+        const beatsLeft = Math.max(0, Math.floor((((targetBar - 1) * barSeconds(song)) - elapsed) / (60 / song.tempo)) + 1);
+        const urgent = beatsLeft >= 1 && beatsLeft <= 4;
+        const countdown = urgent ? `${beatsLeft}` : "";
+        const nextLyricIndex = lines.findIndex(line => line.bar > bar);
+        const upcomingLyrics = nextLyricIndex >= 0 && lines[nextLyricIndex].bar - bar <= 1
+          ? lines.slice(nextLyricIndex, nextLyricIndex + 3)
+          : [];
+        if (urgent && beatsLeft !== lastCueCountdownBeat) {
+          lastCueCountdownBeat = beatsLeft;
+          lastMetronomeBeat = Math.floor(elapsed / (60 / song.tempo));
+          flashCueBackground();
+          playMetronomeClick(beatsLeft === 4, true);
+        } else if (!urgent) {
+          lastCueCountdownBeat = -1;
+          stage.classList.remove("cue-flash");
+        }
+        stage.innerHTML = `<div class="instrumental-content"><div class="instrumental-wrap"><div class="instrumental-chip${urgent ? " urgent" : ""}">${endEvent?.name || `${section.label} end`}${countdown ? `<small class="countdown-value">${countdown}</small>` : ""}<small>bars ${section.start}–${section.end - 1}</small></div></div>${upcomingLyrics.length ? `<div class="instrumental-upcoming">${upcomingLyrics.map(line => `<div class="lyric-line"><span class="lyric-copy">${line.text}</span></div>`).join("")}</div>` : ""}</div>`;
+      } else if (lines.length) {
+        lastCueCountdownBeat = -1;
+        stage.classList.remove("cue-flash");
+        if (!stage.querySelector("[data-lyric]")) {
+          stage.innerHTML = lyricMarkup(song);
+        }
+        const linesThatFit = Math.max(7, Math.floor(stage.clientHeight / 52));
+        const windowRadius = Math.max(3, Math.floor((linesThatFit - 1) / 2));
+        stage.querySelectorAll("[data-lyric]").forEach((element, index) => {
+          element.classList.toggle("current", index === activeIndex);
+          element.classList.toggle("hidden-line", Math.abs(index - Math.max(activeIndex, 0)) > windowRadius);
+        });
+        fitLiveLyrics();
+      }
+
+      if (running && !panicActive) dispatchDue(bar);
+    }
+
+    function fitLiveLyrics() {
+      const stage = $("lyricStage");
+      const visibleLines = stage.querySelectorAll(".lyric-line:not(.hidden-line)").length;
+      if (!visibleLines || !stage.clientHeight) return;
+      const available = Math.max(120, stage.clientHeight - 28);
+      const size = available / (visibleLines * 1.18);
+      const mobile = window.matchMedia("(max-width: 620px)").matches;
+      const widthLimit = mobile ? stage.clientWidth / 14 : 76;
+      const minimum = mobile ? 18 : 22;
+      stage.style.setProperty("--live-lyric-size", `${Math.max(minimum, Math.min(widthLimit, size))}px`);
+    }
+
+    function dispatchDue(bar) {
+      currentSong().events.forEach((event, index) => {
+        const key = `${currentSong().id}-${index}`;
+        if (event.bar === bar && !dispatched.has(key)) {
+          dispatched.add(key);
+          sendCommand({ type: "EVENT", bar, target: event.target, value: event.value });
+          showToast(`${event.name} · ${event.value}`);
+        }
+      });
+    }
+
+    function loadSong(index) {
+      running = false;
+      countdownRemaining = 0;
+      elapsed = 0;
+      extendedBars = 0;
+      lastMetronomeBeat = -1;
+      dispatched.clear();
+      currentIndex = Math.max(0, Math.min(index, setList.length - 1));
+      syncSongUrl();
+      $("transportButton").textContent = "Start";
+      $("transportButton").classList.remove("running");
+      $("clockState").textContent = "READY";
+      $("startCountdown").hidden = true;
+      renderLive();
+      sendCommand({ type: "SELECT_SONG", songId: currentSong()?.id });
+    }
+
+    function toggleTransport() {
+      if (panicActive) { showToast("Resume control before starting", true); return; }
+      if (!currentSong()) return;
+      if (countdownRemaining) {
+        countdownRemaining = 0;
+        $("startCountdown").hidden = true;
+        $("transportButton").textContent = "Start";
+        $("clockState").textContent = "READY";
+        updateLive();
+        return;
+      }
+      if (!running) {
+        const song = currentSong();
+        elapsed = Math.floor(elapsed / barSeconds(song)) * barSeconds(song);
+        try { ensureAudio(); } catch { showToast("Metronome audio is unavailable", true); }
+        countdownDuration = countInBeats * 60 / song.tempo;
+        countdownStartedAt = performance.now();
+        countdownRemaining = countInBeats;
+        $("startCountdown").hidden = false;
+        $("countdownFill").style.width = "0%";
+        $("transportButton").textContent = "Starting…";
+        $("clockState").textContent = "COUNTDOWN";
+        updateLive();
+        return;
+      }
+      running = false;
+      $("transportButton").textContent = running ? "Pause" : "Resume";
+      $("transportButton").classList.toggle("running", running);
+      $("clockState").textContent = running ? "RUNNING" : "PAUSED";
+      sendCommand({ type: running ? "START_SONG" : "PAUSE", songId: currentSong().id });
+      updateLive();
+      if (running) showToast(`Started ${currentSong().title}`);
+    }
+
+    function jumpToNextSection() {
+      const song = currentSong();
+      if (!song) return;
+      const next = song.sections.find(section => section.start > currentBar());
+      if (!next) return;
+      elapsed = (next.start - 1) * barSeconds(song);
+      sendCommand({ type: "SECTION", bar: next.start, label: next.label });
+      showToast(`${next.label} at bar ${next.start}`);
+      updateLive();
+    }
+
+    function navigateSong(offset) {
+      if (running || countdownRemaining || panicActive || !setList.length) return;
+      loadSong(currentIndex + offset);
+    }
+
+    function enterPanic() {
+      running = false;
+      countdownRemaining = 0;
+      panicActive = true;
+      panicMetronomeElapsed = elapsed;
+      lastPanicMetronomeBeat = Math.floor(elapsed / (60 / (currentSong()?.tempo || 120)));
+      $("panicMetronomeToggle").checked = true;
+      try { ensureAudio(); } catch {}
+      $("transportButton").textContent = "Start";
+      $("transportButton").classList.remove("running");
+      $("clockState").textContent = "SAFE";
+      $("startCountdown").hidden = true;
+      $("dispatchState").textContent = "STOPPED";
+      sendCommand({ type: "PANIC", actions: ["MUTE_STEM", "SAFE_EFFECTS", "LIGHTS_NEUTRAL"] });
+      renderPanicSheet();
+      $("panicScreen").hidden = false;
+      showToast("Dispatch stopped — full lyrics shown", true);
+    }
+
+    function exitPanic() {
+      panicActive = false;
+      $("panicScreen").hidden = true;
+      $("dispatchState").textContent = "READY";
+      $("clockState").textContent = "READY";
+      sendCommand({ type: "PANIC_CLEAR" });
+      showToast("Control resumed");
+    }
+
+    function renderPanicSheet() {
+      const song = currentSong();
+      if (!song) return;
+      $("panicTitle").textContent = song.title;
+      $("panicMeta").textContent = `${song.tempo} BPM · ${song.bars} bars`;
+      $("panicSheet").innerHTML = song.sections.map(section => `
+        <div class="panic-block">
+          <h3>${section.label} · ${section.start}–${section.end - 1}</h3>
+          ${section.lines.length ? section.lines.map(line => `<p>${line}</p>`).join("") : `<p class="note">Instrumental · ${section.end - section.start} bars</p>`}
+        </div>`).join("");
+      fitPanicText();
+    }
+
+    function fitPanicText() {
+      const sheet = $("panicSheet");
+      const song = currentSong();
+      if (!song || !sheet) return;
+      const columns = window.innerWidth > 620 ? 2 : 1;
+      const contentLines = song.sections.reduce((total, section) => total + Math.max(1, section.lines.length) + 1, 0);
+      const rowsPerColumn = Math.ceil(contentLines / columns);
+      const availableHeight = Math.max(180, window.innerHeight - 62);
+      const fitSize = availableHeight / (rowsPerColumn * 1.08);
+      sheet.style.setProperty("--panic-font", `${Math.max(11, Math.min(38, fitSize))}px`);
+    }
+
+    function renderSetListEditor() {
+      $("setListEditor").innerHTML = setList.length ? setList.map((id, index) => {
+        const song = songById(id);
+        return `<div class="list-row set-order-row" draggable="true" data-set-row="${id}">
+          <button class="drag-handle" type="button" aria-label="Drag ${song.title} to reorder">⠿</button>
+          <div><div class="set-title">${String(index + 1).padStart(2, "0")} · ${song.title}</div><div class="sub">${song.tempo} BPM · ${song.bars} bars · ${formatTime(songSeconds(song))}</div></div>
+          <div class="row-actions">
+            <button class="mini" data-move-up="${id}" ${index === 0 ? "disabled" : ""}>Up</button>
+            <button class="mini" data-move-down="${id}" ${index === setList.length - 1 ? "disabled" : ""}>Down</button>
+            <button class="mini" data-remove-set="${id}">Remove</button>
+          </div>
+        </div>`;
+      }).join("") : '<div class="empty">No songs selected for tonight.</div>';
+
+      const available = library.filter(song => !setList.includes(song.id));
+      $("availableSongs").innerHTML = available.length ? available.map(song => `
+        <div class="list-row">
+          <div><div class="set-title">${song.title}</div><div class="sub">${song.tempo} BPM · ${song.bars} bars</div></div>
+          <div class="row-actions"><button class="mini" data-add-set="${song.id}">Add to set</button></div>
+        </div>`).join("") : '<div class="empty">Every song is already in the set.</div>';
+
+      document.querySelectorAll("[data-move-up]").forEach(button => button.addEventListener("click", () => moveInSet(button.dataset.moveUp, -1)));
+      document.querySelectorAll("[data-move-down]").forEach(button => button.addEventListener("click", () => moveInSet(button.dataset.moveDown, 1)));
+      document.querySelectorAll("[data-remove-set]").forEach(button => button.addEventListener("click", () => removeFromSet(button.dataset.removeSet)));
+      document.querySelectorAll("[data-add-set]").forEach(button => button.addEventListener("click", () => addToSet(button.dataset.addSet)));
+      bindTouchReordering();
+    }
+
+    function bindTouchReordering() {
+      document.querySelectorAll("[data-set-row]").forEach(row => {
+        const handle = row.querySelector(".drag-handle");
+        row.addEventListener("dragstart", event => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", row.dataset.setRow);
+          row.classList.add("dragging");
+        });
+        row.addEventListener("dragover", event => {
+          event.preventDefault();
+          row.classList.add("drop-target");
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("drop-target"));
+        row.addEventListener("drop", event => {
+          event.preventDefault();
+          const source = document.querySelector(`[data-set-row="${event.dataTransfer.getData("text/plain")}"]`);
+          if (!source || source === row) return;
+          const bounds = row.getBoundingClientRect();
+          row.parentElement.insertBefore(source, event.clientY < bounds.top + bounds.height / 2 ? row : row.nextSibling);
+          commitSetOrder();
+        });
+        row.addEventListener("dragend", () => {
+          row.classList.remove("dragging");
+          document.querySelectorAll("[data-set-row]").forEach(item => item.classList.remove("drop-target"));
+        });
+        handle.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          const pointerId = event.pointerId;
+          let moved = false;
+          const move = moveEvent => {
+            if (moveEvent.pointerId !== pointerId) return;
+            const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest("[data-set-row]");
+            if (!target || target === row) return;
+            moved = true;
+            document.querySelectorAll("[data-set-row]").forEach(item => item.classList.remove("drop-target"));
+            target.classList.add("drop-target");
+            const bounds = target.getBoundingClientRect();
+            const insertionPoint = moveEvent.clientY < bounds.top + bounds.height / 2 ? target : target.nextSibling;
+            if (insertionPoint !== row) target.parentElement.insertBefore(row, insertionPoint);
+            row.classList.add("dragging");
+          };
+          const end = endEvent => {
+            if (endEvent.pointerId !== pointerId) return;
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", end);
+            window.removeEventListener("pointercancel", end);
+            row.classList.remove("dragging");
+            document.querySelectorAll("[data-set-row]").forEach(item => item.classList.remove("drop-target"));
+            if (moved) {
+              commitSetOrder();
+            }
+          };
+          window.addEventListener("pointermove", move, { passive: false });
+          window.addEventListener("pointerup", end, { once: true });
+          window.addEventListener("pointercancel", end, { once: true });
+        });
+      });
+    }
+
+    function commitSetOrder() {
+      const previousId = setList[currentIndex];
+      setList = [...document.querySelectorAll("[data-set-row]")].map(item => item.dataset.setRow);
+      keepCurrentValid(previousId);
+      persistShow();
+      renderAll();
+      showToast("Set order updated");
+    }
+
+    function renderLibrary() {
+      $("libraryList").innerHTML = library.length ? library.map(song => {
+        const inSet = setList.includes(song.id);
+        return `<div class="list-row">
+          <div><div class="set-title">${song.title}</div><div class="sub">${song.tempo} BPM · ${song.bars} bars · ${song.sections?.length || 0} sections · ${song.events?.length || 0} cues</div></div>
+          <div class="row-actions">
+            <button class="mini" data-edit="${song.id}">Edit</button>
+            <button class="mini" data-toggle-set="${song.id}">${inSet ? "In set" : "Add to set"}</button>
+            <button class="mini" data-delete="${song.id}">Delete</button>
+          </div>
+        </div>`;
+      }).join("") : '<div class="empty">The library is empty.</div>';
+
+      document.querySelectorAll("[data-toggle-set]").forEach(button => button.addEventListener("click", () => {
+        const id = button.dataset.toggleSet;
+        setList.includes(id) ? removeFromSet(id) : addToSet(id);
+      }));
+      document.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => editSong(button.dataset.edit)));
+      document.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", () => requestDelete(button.dataset.delete)));
+    }
+
+    function resetSongForm() {
+      editingSongId = null;
+      tempoTaps = [];
+      ["newTitle", "newTempo", "newBars", "newDuration", "newLyrics", "newStem", "newAutomation"].forEach(field => ($(field).value = ""));
+      $("lengthMode").value = "tempo";
+      $("songFormTitle").textContent = "Add a song";
+      $("addSongButton").textContent = "Create song";
+      $("cancelEditButton").hidden = true;
+      $("tapTempoStatus").textContent = "Tap 4 times";
+      document.querySelector(".advanced-config").open = false;
+      updateTimingSummary();
+    }
+
+    function editSong(id) {
+      const song = songById(id);
+      if (!song) return;
+      editingSongId = id;
+      $("newTitle").value = song.title;
+      $("lengthMode").value = "tempo";
+      $("newTempo").value = Number(song.tempo.toFixed(2));
+      $("newBars").value = song.bars;
+      $("newDuration").value = formatTime(songSeconds(song));
+      $("newLyrics").value = serializeSections(song);
+      $("newStem").value = song.stem || "";
+      $("newAutomation").value = serializeAutomation(song);
+      $("songFormTitle").textContent = `Edit ${song.title}`;
+      $("addSongButton").textContent = "Save changes";
+      $("cancelEditButton").hidden = false;
+      document.querySelector(".advanced-config").open = Boolean(song.stem || $("newAutomation").value);
+      updateTimingSummary();
+      setActiveView("create");
+      $("newTitle").focus();
+    }
+
+    function requestDelete(id) {
+      const song = songById(id);
+      if (!song) return;
+      pendingDeleteId = id;
+      $("deleteModalTitle").textContent = `Delete ${song.title}?`;
+      $("deleteModalMessage").textContent = "This will remove the song from the library and set list. This cannot be undone.";
+      $("deleteModal").hidden = false;
+      $("deleteCancelButton").focus();
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      $("deleteModal").hidden = true;
+    }
+
+    function confirmDelete() {
+      if (!pendingDeleteId) return;
+      const id = pendingDeleteId;
+      closeDeleteModal();
+      deleteSong(id);
+    }
+
+    function keepCurrentValid(previousId) {
+      if (!setList.length) { currentIndex = 0; return; }
+      const index = setList.indexOf(previousId);
+      currentIndex = index >= 0 ? index : Math.min(currentIndex, setList.length - 1);
+    }
+
+    function moveInSet(id, offset) {
+      const index = setList.indexOf(id);
+      const target = index + offset;
+      if (index < 0 || target < 0 || target >= setList.length) return;
+      const previousId = setList[currentIndex];
+      [setList[index], setList[target]] = [setList[target], setList[index]];
+      keepCurrentValid(previousId);
+      persistShow();
+      renderAll();
+    }
+
+    function addToSet(id) {
+      if (setList.includes(id)) return;
+      const previousId = setList[currentIndex];
+      setList.push(id);
+      keepCurrentValid(previousId);
+      persistShow();
+      renderAll();
+      showToast(`${songById(id).title} added to the set`);
+    }
+
+    function removeFromSet(id) {
+      const previousId = setList[currentIndex];
+      setList = setList.filter(songId => songId !== id);
+      if (previousId === id) {
+        currentIndex = Math.min(currentIndex, Math.max(0, setList.length - 1));
+        loadSong(currentIndex);
+      } else {
+        keepCurrentValid(previousId);
+      }
+      persistShow();
+      renderAll();
+    }
+
+    function deleteSong(id) {
+      const index = library.findIndex(song => song.id === id);
+      if (index < 0) return;
+      const title = library[index].title;
+      library.splice(index, 1);
+      const wasCurrent = setList[currentIndex] === id;
+      setList = setList.filter(songId => songId !== id);
+      if (wasCurrent) loadSong(Math.min(currentIndex, Math.max(0, setList.length - 1)));
+      persistShow();
+      renderAll();
+      showToast(`${title} deleted`, true);
+    }
+
+    function exportShow() {
+      const payload = JSON.stringify({ version: 1, library, setList }, null, 2);
+      const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "show.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast("Show exported as show.json");
+    }
+
+    async function importShow(file) {
+      if (!file) return;
+      try {
+        const data = validateShowData(JSON.parse(await file.text()));
+        if (!data) throw new Error("Invalid show file");
+        applyShowData(data);
+        currentIndex = 0;
+        persistShow();
+        renderAll();
+        setActiveView("library");
+        showToast("Show imported");
+      } catch {
+        showToast("Could not import this show file", true);
+      }
+    }
+
+    function requestImport(file) {
+      if (!file) return;
+      if (!hasLocalOverrides) {
+        importShow(file);
+        return;
+      }
+      pendingImportFile = file;
+      $("importModal").hidden = false;
+      $("importConfirmButton").focus();
+    }
+
+    function closeImportModal() {
+      pendingImportFile = null;
+      $("importModal").hidden = true;
+    }
+
+    function confirmImport() {
+      if (!pendingImportFile) return;
+      const file = pendingImportFile;
+      closeImportModal();
+      importShow(file);
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) { showToast("Web Serial is unavailable in this browser", true); return; }
+      try {
+        serialPort = await navigator.serial.requestPort();
+        await serialPort.open({ baudRate: 115200 });
+        serialWriter = serialPort.writable.getWriter();
+        $("linkDot").classList.add("live");
+        $("linkText").textContent = "ESP32 connected";
+        $("connectivityPill").textContent = "ONLINE";
+        $("connectButton").textContent = "Disconnect ESP32";
+        showToast("ESP32 connected");
+      } catch { showToast("Connection cancelled", true); }
+    }
+
+    async function disconnectSerial() {
+      try { serialWriter?.releaseLock(); await serialPort?.close(); } catch {}
+      serialWriter = null;
+      serialPort = null;
+      $("linkDot").classList.remove("live");
+      $("linkText").textContent = "ESP32 not connected";
+      $("connectivityPill").textContent = "OFFLINE";
+      $("connectButton").textContent = "Connect ESP32";
+    }
+
+    function frame(timestamp) {
+      if (!lastFrame) lastFrame = timestamp;
+      const delta = (timestamp - lastFrame) / 1000;
+      if (panicActive && currentSong()) {
+        panicMetronomeElapsed += delta;
+        updatePanicMetronome();
+      }
+      if (countdownRemaining && currentSong()) {
+        const countdownElapsed = (timestamp - countdownStartedAt) / 1000;
+        const beatDuration = 60 / currentSong().tempo;
+        const countInBeat = Math.floor(countdownElapsed / beatDuration);
+        const nextRemaining = countInBeats - countInBeat;
+        countdownRemaining = Math.max(0, nextRemaining);
+        $("countdownFill").style.width = `${Math.min(100, countdownElapsed / countdownDuration * 100)}%`;
+        if (countInBeat !== lastMetronomeBeat && countInBeat < countInBeats) {
+          lastMetronomeBeat = countInBeat;
+          playMetronomeClick(countInBeat === 0);
+        }
+        if (countdownElapsed >= countdownDuration) {
+          running = true;
+          lastMetronomeBeat = -1;
+          $("startCountdown").hidden = true;
+          $("transportButton").textContent = "Pause";
+          $("transportButton").classList.add("running");
+          $("clockState").textContent = "RUNNING";
+          sendCommand({ type: "START_SONG", songId: currentSong().id });
+          showToast(`Started ${currentSong().title}`);
+        }
+      }
+      if (running && currentSong()) {
+        elapsed += delta;
+        if (elapsed >= songSeconds(currentSong())) {
+          const finishedTitle = currentSong().title;
+          elapsed = 0;
+          running = false;
+          $("transportButton").textContent = "Start";
+          $("transportButton").classList.remove("running");
+          $("clockState").textContent = "READY";
+          sendCommand({ type: "END_SONG" });
+          if (currentIndex < setList.length - 1) {
+            loadSong(currentIndex + 1);
+            showToast(`${finishedTitle} complete · next song ready`);
+          } else {
+            showToast(`${finishedTitle} complete`);
+          }
+        }
+        updateLive();
+        updateMetronome();
+      }
+      lastFrame = timestamp;
+      requestAnimationFrame(frame);
+    }
+
+    document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
+      if (button.dataset.view === "create") resetSongForm();
+      setActiveView(button.dataset.view);
+    }));
+    $("menuToggle").addEventListener("click", () => {
+      const collapsed = document.querySelector(".shell").classList.toggle("menu-collapsed");
+      $("menuToggle").textContent = collapsed ? "›" : "‹";
+      $("menuToggle").setAttribute("aria-label", collapsed ? "Expand menu" : "Collapse menu");
+      $("menuToggle").setAttribute("aria-expanded", String(!collapsed));
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeDeleteModal();
+        closeImportModal();
+      }
+    });
+    $("transportButton").addEventListener("click", toggleTransport);
+    $("nextSectionButton").addEventListener("click", jumpToNextSection);
+    $("previousSongButton").addEventListener("click", () => navigateSong(-1));
+    $("nextSongButton").addEventListener("click", () => navigateSong(1));
+    $("openSetButton").addEventListener("click", () => {
+      if (running || countdownRemaining) return;
+      renderSetModal();
+      $("setModal").hidden = false;
+      $("setModalClose").focus();
+    });
+    $("setModalClose").addEventListener("click", () => ($("setModal").hidden = true));
+    $("setModal").addEventListener("click", event => { if (event.target === $("setModal")) $("setModal").hidden = true; });
+    $("deleteModalClose").addEventListener("click", closeDeleteModal);
+    $("deleteCancelButton").addEventListener("click", closeDeleteModal);
+    $("deleteConfirmButton").addEventListener("click", confirmDelete);
+    $("deleteModal").addEventListener("click", event => { if (event.target === $("deleteModal")) closeDeleteModal(); });
+    $("importModalClose").addEventListener("click", closeImportModal);
+    $("importCancelButton").addEventListener("click", closeImportModal);
+    $("importConfirmButton").addEventListener("click", confirmImport);
+    $("importModal").addEventListener("click", event => { if (event.target === $("importModal")) closeImportModal(); });
+    $("exportShowButton").addEventListener("click", exportShow);
+    $("resetLocalButton").addEventListener("click", resetLocalEdits);
+    $("importShowButton").addEventListener("click", () => $("importShowInput").click());
+    $("importShowInput").addEventListener("change", event => {
+      requestImport(event.target.files[0]);
+      event.target.value = "";
+    });
+    $("extendButton").addEventListener("click", () => {
+      const song = currentSong();
+      if (!song) return;
+      extendedBars += 1;
+      sendCommand({ type: "EXTEND", bars: 1 });
+      showToast("Extended by one bar");
+      $("songLength").textContent = formatTime(songSeconds(song));
+      updateLive();
+    });
+    $("panicTop").addEventListener("click", enterPanic);
+    $("panicExit").addEventListener("click", exitPanic);
+    const selectLinkedState = () => {
+      setActiveView(viewFromUrl());
+      const index = setList.indexOf(songIdFromUrl());
+      if (index >= 0 && index !== currentIndex && !running && !countdownRemaining) loadSong(index);
+    };
+    window.addEventListener("popstate", selectLinkedState);
+    window.addEventListener("hashchange", selectLinkedState);
+    window.addEventListener("resize", () => { if (panicActive) fitPanicText(); fitLiveLyrics(); });
+    $("connectButton").addEventListener("click", () => (serialWriter ? disconnectSerial() : connectSerial()));
+    $("lengthMode").addEventListener("change", updateTimingSummary);
+    $("newTempo").addEventListener("input", updateTimingSummary);
+    $("newBars").addEventListener("input", updateTimingSummary);
+    $("newDuration").addEventListener("input", updateTimingSummary);
+    $("newLyrics").addEventListener("input", updateTimingSummary);
+    $("tapTempoButton").addEventListener("click", tapTempo);
+    $("cancelEditButton").addEventListener("click", () => {
+      resetSongForm();
+      setActiveView("library");
+    });
+
+    $("addSongButton").addEventListener("click", () => {
+      const title = $("newTitle").value.trim();
+      const enteredBars = Number($("newBars").value) || null;
+      const mode = $("lengthMode").value;
+      const enteredTempo = Number($("newTempo").value);
+      const enteredDuration = parseDuration($("newDuration").value);
+      const parsedLyrics = parseSections($("newLyrics").value.trim(), enteredBars);
+      const bars = parsedLyrics.bars || enteredBars;
+      const tempo = mode === "tempo" ? enteredTempo : (bars * 4 * 60 / enteredDuration);
+      const stem = $("newStem").value.trim();
+      const automation = parseAutomation($("newAutomation").value.trim());
+      if (parsedLyrics.error) { showToast(parsedLyrics.error, true); return; }
+      if (!title || !bars || !parsedLyrics.sections.length || !Number.isFinite(tempo) || tempo < 30 || tempo > 240) {
+        showToast(mode === "tempo" ? "Enter a valid BPM between 30 and 240" : "Enter a valid duration that produces 30–240 BPM", true);
+        return;
+      }
+      const songData = {
+        title,
+        tempo,
+        bars,
+        stem,
+        sections: parsedLyrics.sections,
+        events: [{ bar: 1, name: "Song start", target: "lights", value: "default scene" }, ...parsedLyrics.cues, ...automation]
+      };
+      if (editingSongId) {
+        const index = library.findIndex(song => song.id === editingSongId);
+        if (index < 0) { showToast("This song no longer exists", true); return; }
+        library.splice(index, 1, { id: editingSongId, ...songData });
+        persistShow();
+        resetSongForm();
+        renderAll();
+        setActiveView("library");
+        showToast(`${title} updated`);
+        return;
+      }
+      const id = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
+      library.push({ id, ...songData });
+      setList.push(id);
+      persistShow();
+      resetSongForm();
+      renderAll();
+      setActiveView("live");
+      loadSong(setList.length - 1);
+      showToast(`${title} created and added to the set`);
+    });
+
+    hydrateShow();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
