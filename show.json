@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "library": [
+    {
+      "id": "northern-lights",
+      "title": "Northern Lights",
+      "tempo": 108,
+      "bars": 192,
+      "sections": [
+        {
+          "start": 1,
+          "end": 17,
+          "label": "Intro",
+          "lines": []
+        },
+        {
+          "start": 17,
+          "end": 33,
+          "label": "Verse 1",
+          "lines": [
+            "The city fades behind the glass",
+            "We leave the ordinary low",
+            "Nothing here is holding on",
+            "Everything is letting go"
+          ]
+        },
+        {
+          "start": 33,
+          "end": 49,
+          "label": "Chorus",
+          "lines": [
+            "Northern lights, carry us home",
+            "Every shadow turns to gold",
+            "Hold the night, don't let it go",
+            "Northern lights, carry us home"
+          ]
+        },
+        {
+          "start": 49,
+          "end": 65,
+          "label": "Verse 2",
+          "lines": [
+            "We drive until the signal breaks",
+            "The radio becomes a hum",
+            "You said the sky would answer us",
+            "So we waited for it to come"
+          ]
+        },
+        {
+          "start": 65,
+          "end": 81,
+          "label": "Chorus",
+          "lines": [
+            "Northern lights, carry us home",
+            "Every shadow turns to gold",
+            "Hold the night, don't let it go",
+            "Northern lights, carry us home"
+          ]
+        },
+        {
+          "start": 81,
+          "end": 105,
+          "label": "Guitar solo",
+          "lines": []
+        },
+        {
+          "start": 105,
+          "end": 121,
+          "label": "Bridge",
+          "lines": [
+            "We are more than what we know",
+            "More than what we carry",
+            "Let it burn a little longer",
+            "Let it glow"
+          ]
+        },
+        {
+          "start": 121,
+          "end": 161,
+          "label": "Final chorus",
+          "lines": [
+            "Northern lights, carry us home",
+            "Every shadow turns to gold",
+            "Hold the night, don't let it go",
+            "Northern lights, carry us home",
+            "Carry us home",
+            "Carry us home"
+          ]
+        },
+        {
+          "start": 161,
+          "end": 193,
+          "label": "Outro",
+          "lines": [
+            "Let it glow"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "bar": 1,
+          "name": "Intro atmosphere",
+          "target": "lights",
+          "value": "indigo haze"
+        },
+        {
+          "bar": 17,
+          "name": "Open the room",
+          "target": "guitar",
+          "value": "dry to room"
+        },
+        {
+          "bar": 33,
+          "name": "Chorus lift",
+          "target": "lights",
+          "value": "white expansion"
+        },
+        {
+          "bar": 33,
+          "name": "Chorus guitar",
+          "target": "guitar",
+          "value": "wide delay"
+        },
+        {
+          "bar": 33,
+          "name": "Vocal throw",
+          "target": "voice",
+          "value": "large reverb"
+        },
+        {
+          "bar": 81,
+          "name": "Solo spotlight",
+          "target": "lights",
+          "value": "narrow beam"
+        },
+        {
+          "bar": 81,
+          "name": "Solo tone",
+          "target": "guitar",
+          "value": "lead drive"
+        },
+        {
+          "bar": 105,
+          "name": "Solo end",
+          "target": "performer",
+          "value": "return to bridge",
+          "cue": true
+        },
+        {
+          "bar": 121,
+          "name": "Final chorus",
+          "target": "all",
+          "value": "full bloom"
+        },
+        {
+          "bar": 161,
+          "name": "Release",
+          "target": "lights",
+          "value": "fade to black"
+        }
+      ]
+    },
+    {
+      "id": "golden-mtcr5m44",
+      "title": "Golden",
+      "tempo": 120,
+      "bars": 120,
+      "stem": "",
+      "sections": [
+        {
+          "start": 1,
+          "end": 3,
+          "label": "Intro",
+          "lines": []
+        },
+        {
+          "start": 3,
+          "end": 19,
+          "label": "Bullshit",
+          "lines": [
+            "I was a ghost, I was alone",
+            "Eoduwojin apgilsoge (Ah)",
+            "Given the throne, I didn't know how to believe (Hah)",
+            "I was the queen that I'm meant to be (Ah)",
+            "I lived two lives, tried to play both sides",
+            "But I couldn't find my own place (Oh, oh)",
+            "Called a problem child 'cause I got too wild",
+            "But now that's how I'm getting paid, kkeuteopsi on stage"
+          ]
+        },
+        {
+          "start": 19,
+          "end": 30,
+          "label": "Pre-chorus",
+          "lines": [
+            "I'm done hidin', now I'm shinin'",
+            "Like I'm born to be",
+            "We dreamin' hard, we came so far",
+            "Now I believe",
+            "We're goin' up, up, up",
+            "It's our moment",
+            "You know together we're glowing",
+            "Gonna be, gonna be goldеn",
+            "Oh, up, up, up",
+            "With our voices",
+            "Yeongwonhi kkaejil su еomneun"
+          ]
+        },
+        {
+          "start": 30,
+          "end": 100,
+          "label": "Cacca",
+          "lines": [
+            "Oh, I'm done hidin' now I'm shinin'",
+            "Like I'm born to be",
+            "Oh, our time, no fears, no lies",
+            "That's who we're born to be",
+            "[Bridge: Rumi]",
+            "Waited so long to break these walls down",
+            "To wake up and feel like me",
+            "Put these patterns all in the past now",
+            "And finally live like the girl they all see",
+            "No more hiding, I'll be shining",
+            "Like I'm born to be",
+            "'Cause we are hunters, voices strong",
+            "And I know I believe",
+            "We're goin' up, up, up",
+            "It's our moment",
+            "You know together we're glowing",
+            "Gonna be, gonna be golden",
+            "Oh, up, up, up",
+            "With our voices",
+            "Yeongwonhi kkaejil su eomneun",
+            "Gonna be, gonna be golden",
+            "Oh, I'm done hidin', now I'm shinin'",
+            "Like I'm born to be",
+            "Oh, our time, no fears, no lies",
+            "That's who we're born to be"
+          ]
+        },
+        {
+          "start": 100,
+          "end": 121,
+          "label": "[Outro: Rumi, All]",
+          "lines": [
+            "You know we're gonna be, gonna be golden (Oh)",
+            "We're gonna be, gonna be (Oh)",
+            "Born to be, born to be glowin' (Oh)",
+            "Balkge bitnaneun urin",
+            "You know that it's our time, no fears, no lies (Oh, oh)",
+            "That's who we're born to be"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "bar": 1,
+          "name": "Song start",
+          "target": "lights",
+          "value": "default scene"
+        },
+        {
+          "bar": 2,
+          "name": "make some noise",
+          "target": "performer",
+          "value": "cue",
+          "cue": true
+        }
+      ]
+    },
+    {
+      "id": "fiume-sand-creek-mtdb0y1r",
+      "title": "Fiume Sand Creek",
+      "tempo": 90,
+      "bars": 115,
+      "stem": "",
+      "sections": [
+        {
+          "start": 1,
+          "end": 16,
+          "label": "Section",
+          "lines": [
+            "Si son presi il nostro cuore",
+            "sotto una coperta scura",
+            "",
+            "Sotto una luna morta piccola",
+            "dormivamo senza paura",
+            "",
+            "Fu un generale di vent'anni",
+            "Occhi turchini e giacca uguale",
+            "",
+            "Fu un generale di vent'anni",
+            "Figlio d'un temporale",
+            "",
+            "C'è un dollaro d'argento",
+            "sul fondo del Sand Creek",
+            ""
+          ]
+        },
+        {
+          "start": 16,
+          "end": 24,
+          "label": "Instrumental",
+          "lines": []
+        },
+        {
+          "start": 24,
+          "end": 39,
+          "label": "Section",
+          "lines": [
+            "I nostri guerrieri troppo lontani",
+            "sulla pista del bisonte",
+            "",
+            "E quella musica distante",
+            "diventò sempre più forte",
+            "",
+            "Chiusi gli occhi per tre volte",
+            "Mi ritrovai ancora lì",
+            "",
+            "Chiesi a mio nonno è solo un sogno",
+            "Mio nonno disse sì",
+            "",
+            "A volte i pesci cantano",
+            "sul fondo del Sand Creek",
+            ""
+          ]
+        },
+        {
+          "start": 39,
+          "end": 47,
+          "label": "Instrumental",
+          "lines": []
+        },
+        {
+          "start": 47,
+          "end": 62,
+          "label": "Section",
+          "lines": [
+            "Sognai talmente forte",
+            "che mi uscì il sangue dal naso",
+            "",
+            "Il lampo in un orecchio",
+            "nell'altro il paradiso",
+            "",
+            "Le lacrime più piccole",
+            "Le lacrime più grosse",
+            "",
+            "Quando l'albero della neve",
+            "Fiorì di stelle rosse",
+            "",
+            "Ora i bambini dormono",
+            "nel letto del Sand Creek",
+            ""
+          ]
+        },
+        {
+          "start": 62,
+          "end": 70,
+          "label": "Instrumental",
+          "lines": []
+        },
+        {
+          "start": 70,
+          "end": 85,
+          "label": "Section",
+          "lines": [
+            "Quando il sole alzò la testa",
+            "tra le spalle della notte",
+            "",
+            "C'erano solo cani e fumo",
+            "e tende capovolte",
+            "",
+            "Tirai una freccia in cielo",
+            "Per farlo respirare",
+            "",
+            "Tirai una freccia al vento",
+            "Per farlo sanguinare",
+            "",
+            "La terza freccia cercala",
+            "sul fondo del Sand Creek",
+            ""
+          ]
+        },
+        {
+          "start": 85,
+          "end": 93,
+          "label": "Instrumental",
+          "lines": []
+        },
+        {
+          "start": 93,
+          "end": 108,
+          "label": "Section",
+          "lines": [
+            "Si son presi il nostro cuore",
+            "sotto una coperta scura",
+            "",
+            "Sotto una luna morta piccola",
+            "dormivamo senza paura",
+            "",
+            "Fu un generale di vent'anni",
+            "Occhi turchini e giacca uguale",
+            "",
+            "Fu un generale di vent'anni",
+            "Figlio d'un temporale",
+            "",
+            "Ora i bambini dormono",
+            "sul fondo del Sand Creek",
+            ""
+          ]
+        },
+        {
+          "start": 108,
+          "end": 116,
+          "label": "Instrumental",
+          "lines": []
+        }
+      ],
+      "events": [
+        {
+          "bar": 1,
+          "name": "Song start",
+          "target": "lights",
+          "value": "default scene"
+        }
+      ]
+    }
+  ],
+  "setList": [
+    "fiume-sand-creek-mtdb0y1r",
+    "golden-mtcr5m44",
+    "northern-lights"
+  ]
+}
